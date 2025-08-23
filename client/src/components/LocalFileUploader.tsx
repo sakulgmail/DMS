@@ -220,7 +220,7 @@ export default function LocalFileUploader({ isOpen, onClose, onUploadComplete }:
                     <SelectItem key={folder} value={folder}>
                       <div className="flex items-center">
                         <Folder className="h-4 w-4 mr-2" />
-                        {folder}
+                        {folder.includes('/') ? folder.split('/').pop() : folder}
                       </div>
                     </SelectItem>
                   ))}
