@@ -1,0 +1,87 @@
+# Document Management System
+
+## Overview
+This project is  a **Document Management System (DMS)** that acts like an electronic filing cabinet.  
+It allows users to browse, view, and manage scanned PDF documents stored on a Windows drive.  
+
+The system provides a **tagging mechanism** so users can organize documents by metadata instead of just filenames.
+
+---
+
+## Features
+
+Step1
+### Document Access
+- Display Windows File Explorer stlye so that users can access drive, folder, and files on their windows pc
+- However the app will display only files with pdf, jpg and png extensions
+
+Step2
+### Tagging System
+- Users can tag documents with metadata fields:
+  - Department
+  - Owner
+  - Client
+  - Subject
+  - Start Date
+  - Expired Date
+  - Expired Duration
+  - Data Classification (ISO 27001 categories such as Public, Internal, Confidential)
+- Administrator can define additional custom tags.
+
+Step3
+### Database
+- Metadata, Tagging data will be stored in a PostgreSQL database
+
+Step4
+### Document Viewer
+- Preview PDF in browser (embedded PDF viewer).
+- Show associated tags.
+
+Step5
+### Search & Filter
+- Search documents by:
+  - File name
+  - Tags (department, owner, client, etc.)
+  - Date range (start date, expired date)
+- Filter expired vs. active documents.
+
+Step6
+### Administration
+- Admin panel to:
+  - Define new tag categories.
+  - Edit or delete tags.
+  - Manage metadata storage.
+
+Step7
+## User authentication
+- Basic User authentication & role-based access.
+
+## Technology Stack
+
+- **Frontend**: HTML, CSS, JavaScript  
+- **Backend**: Node.js with Express.js  
+- **Storage**:
+  - Documents remain in Windows drives
+  - Metadata stored in PostgreSQL.  
+    
+
+- **PDF Preview**: Use browser-native PDF rendering (`<embed>` or PDF.js).
+
+
+## User Interface Mockup (Concept)
+
+**Dashboard**
+   - Search bar
+   - Filter dropdowns
+   - List of documents
+
+**Document View**
+   - Embedded PDF
+   - Metadata fields with edit option
+   - Save button
+
+**Admin Panel**
+   - Manage tag categories
+   - Add/remove tags
+   
+I would like to create the app step by step, start from step1. Avoid implement many steps at once.
