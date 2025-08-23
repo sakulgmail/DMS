@@ -39,12 +39,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       cb(null, folderPath);
     },
     filename: (req, file, cb) => {
-      // Generate timestamp filename here since req.body isn't available yet
-      const now = new Date();
-      const timestamp = `${now.getDate().toString().padStart(2, '0')}${(now.getMonth() + 1).toString().padStart(2, '0')}${now.getFullYear()}${now.getHours().toString().padStart(2, '0')}${now.getMinutes().toString().padStart(2, '0')}${now.getSeconds().toString().padStart(2, '0')}`;
-      const extension = file.originalname.split('.').pop();
-      const filename = `${timestamp}.${extension}`;
-      cb(null, filename);
+      // Use original filename to preserve naming and allow OS duplicate detection
+      cb(null, file.originalname);
     }
   });
 
@@ -71,8 +67,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const folder = req.body.folder || 'documents';
-      const filename = req.file.filename; // Use multer's generated filename
-      const originalName = req.body.originalName || req.file.originalname;
+      const filename = req.file.filename; // This is now the original filename
+      const originalName = req.file.originalname;
       
       // Create local file path for serving
       const localPath = `/local-files/${folder}/${filename}`;
