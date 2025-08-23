@@ -99,6 +99,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const { folder, filename } = req.params;
     const filePath = path.join(uploadsDir, folder, filename);
 
+    console.log(`[DEBUG] File request - folder: ${folder}, filename: ${filename}`);
+    console.log(`[DEBUG] Looking for file at: ${filePath}`);
+    console.log(`[DEBUG] File exists: ${fs.existsSync(filePath)}`);
+
     // Handle preflight OPTIONS request
     if (req.method === 'OPTIONS') {
       res.set({
@@ -111,6 +115,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     
     // Check if file exists
     if (!fs.existsSync(filePath)) {
+      console.log(`[DEBUG] File not found at: ${filePath}`);
+      // List what files are actually in the directory
+      try {
+        const dirPath = path.join(uploadsDir, folder);
+        if (fs.existsSync(dirPath)) {
+          const files = fs.readdirSync(dirPath);
+          console.log(`[DEBUG] Files in ${dirPath}:`, files);
+        }
+      } catch (e) {
+        console.log(`[DEBUG] Could not read directory: ${e}`);
+      }
       return res.status(404).json({ error: "File not found" });
     }
 
