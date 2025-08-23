@@ -89,17 +89,10 @@ export default function LocalFileUploader({ isOpen, onClose, onUploadComplete }:
       for (let i = 0; i < selectedFiles.length; i++) {
         const file = selectedFiles[i];
         
-        // Generate filename with timestamp as specified
-        const now = new Date();
-        const timestamp = `${now.getDate().toString().padStart(2, '0')}${(now.getMonth() + 1).toString().padStart(2, '0')}${now.getFullYear()}${now.getHours().toString().padStart(2, '0')}${now.getMinutes().toString().padStart(2, '0')}${now.getSeconds().toString().padStart(2, '0')}`;
-        const extension = file.name.split('.').pop();
-        const filename = `${timestamp}.${extension}`;
-
-        // Create FormData for file upload
+        // Create FormData for file upload (server will generate timestamp filename)
         const formData = new FormData();
         formData.append('file', file);
         formData.append('folder', uploadFolder);
-        formData.append('filename', filename);
         formData.append('originalName', file.name);
 
         // Upload file to local server

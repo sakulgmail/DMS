@@ -39,8 +39,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       cb(null, folderPath);
     },
     filename: (req, file, cb) => {
-      const customFilename = req.body.filename || file.originalname;
-      cb(null, customFilename);
+      // Generate timestamp filename here since req.body isn't available yet
+      const now = new Date();
+      const timestamp = `${now.getDate().toString().padStart(2, '0')}${(now.getMonth() + 1).toString().padStart(2, '0')}${now.getFullYear()}${now.getHours().toString().padStart(2, '0')}${now.getMinutes().toString().padStart(2, '0')}${now.getSeconds().toString().padStart(2, '0')}`;
+      const extension = file.originalname.split('.').pop();
+      const filename = `${timestamp}.${extension}`;
+      cb(null, filename);
     }
   });
 
@@ -67,12 +71,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const folder = req.body.folder || 'documents';
-      const filename = req.body.filename || req.file.filename;
+      const filename = req.file.filename; // Use multer's generated filename
       const originalName = req.body.originalName || req.file.originalname;
       
-      console.log(`[DEBUG UPLOAD] File received: ${filename}`);
+      console.log(`[DEBUG UPLOAD] File received, multer filename: ${filename}`);
       console.log(`[DEBUG UPLOAD] Multer saved to: ${req.file.path}`);
-      console.log(`[DEBUG UPLOAD] Expected filename: ${req.file.filename}`);
+      console.log(`[DEBUG UPLOAD] Original name: ${originalName}`);
       
       // Verify the file was actually saved by multer
       const expectedPath = path.join(uploadsDir, folder, filename);
