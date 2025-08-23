@@ -115,6 +115,7 @@ export class DatabaseStorage implements IStorage {
           like(sql`LOWER(COALESCE(${documents.owner}, ''))`, searchTerm),
           like(sql`LOWER(COALESCE(${documents.client}, ''))`, searchTerm),
           like(sql`LOWER(COALESCE(${documents.subject}, ''))`, searchTerm),
+          like(sql`LOWER(COALESCE(${documents.dataClassification}, ''))`, searchTerm),
           sql`EXISTS (
             SELECT 1 FROM unnest(COALESCE(${documents.tags}, ARRAY[]::text[])) AS tag 
             WHERE LOWER(tag) LIKE ${searchTerm}
