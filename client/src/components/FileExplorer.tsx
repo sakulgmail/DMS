@@ -384,7 +384,7 @@ export default function FileExplorer({
                                   file.dataClassification === 'Internal' ? 'default' : 'secondary'} 
                           className="text-xs w-fit"
                         >
-                          {file.dataClassification}
+                          <SearchHighlight text={file.dataClassification} highlight={searchQuery} />
                         </Badge>
                       )}
                     </div>
