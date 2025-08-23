@@ -27,8 +27,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Configure multer for local file uploads
   const storage_multer = multer.diskStorage({
     destination: async (req, file, cb) => {
-      const folder = req.body.folder || 'documents';
-      const folderPath = path.join(uploadsDir, folder);
+      // Default to documents folder, will be moved after upload if needed
+      const folderPath = path.join(uploadsDir, 'temp');
       
       try {
         await accessAsync(folderPath);
@@ -88,6 +88,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const folder = req.body.folder || 'documents';
       const filename = req.file.filename; // This is now the original filename
       const originalName = req.file.originalname;
+      
+      // Move file from temp to correct folder
+      const tempFilePath = req.file.path;
+      const targetFolderPath = path.join(uploadsDir, folder);
+      const targetFilePath = path.join(targetFolderPath, filename);
+      
+      // Ensure target folder exists
+      try {
+        await accessAsync(targetFolderPath);
+      } catch {
+        await mkdirAsync(targetFolderPath, { recursive: true });
+      }
+      
+      // Move file to correct location
+      fs.renameSync(tempFilePath, targetFilePath);
       
       // Create local file path for serving
       const localPath = `/local-files/${folder}/${filename}`;
