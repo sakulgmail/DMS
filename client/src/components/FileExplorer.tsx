@@ -103,6 +103,10 @@ export default function FileExplorer({
   };
 
   const handleViewFile = (file: any) => {
+    // Debug the file object and path
+    console.log('File object:', file);
+    console.log('Object path:', file.objectPath);
+    
     // Open file in new tab
     window.open(file.objectPath, '_blank');
   };

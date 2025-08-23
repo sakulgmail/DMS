@@ -97,7 +97,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Serve local files
   app.get("/local-files/:folder/:filename", (req, res) => {
     const { folder, filename } = req.params;
+    console.log(`[DEBUG] File request: folder=${folder}, filename=${filename}`);
     const filePath = path.join(uploadsDir, folder, filename);
+    console.log(`[DEBUG] Full file path: ${filePath}`);
     
     // Check if file exists
     if (!fs.existsSync(filePath)) {
