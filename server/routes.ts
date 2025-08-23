@@ -353,6 +353,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get search filter options (must be before the single document route)
+  app.get("/api/documents/search-options", async (req, res) => {
+    try {
+      const options = await storage.getSearchFilterOptions();
+      res.json(options);
+    } catch (error) {
+      console.error("Error fetching search options:", error);
+      res.status(500).json({ error: "Failed to fetch search options" });
+    }
+  });
+
   // Get single document
   app.get("/api/documents/:id", async (req, res) => {
     try {
@@ -432,17 +443,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error bulk deleting documents:", error);
       res.status(500).json({ error: "Failed to delete documents" });
-    }
-  });
-
-  // Get search filter options
-  app.get("/api/documents/search-options", async (req, res) => {
-    try {
-      const options = await storage.getSearchFilterOptions();
-      res.json(options);
-    } catch (error) {
-      console.error("Error fetching search options:", error);
-      res.status(500).json({ error: "Failed to fetch search options" });
     }
   });
 
