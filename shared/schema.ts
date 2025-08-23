@@ -19,7 +19,7 @@ export const documents = pgTable("documents", {
   mimeType: text("mime_type").notNull(),
   size: integer("size").notNull(),
   objectPath: text("object_path").notNull(),
-  uploadedBy: varchar("uploaded_by").references(() => users.id),
+  uploadedBy: varchar("uploaded_by"),
   uploadedAt: timestamp("uploaded_at").defaultNow(),
   tags: text("tags").array(),
   department: text("department"),
