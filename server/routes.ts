@@ -113,6 +113,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Update document metadata endpoint
+  app.put("/api/documents/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const updates = req.body;
+
+      // Convert date strings back to Date objects if they exist
+      if (updates.startDate) {
+        updates.startDate = new Date(updates.startDate);
+      }
+      if (updates.expiredDate) {
+        updates.expiredDate = new Date(updates.expiredDate);
+      }
+
+      const document = await storage.updateDocument(id, updates);
+      
+      if (!document) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+
+      res.json({
+        success: true,
+        document,
+        message: "Document metadata updated successfully"
+      });
+    } catch (error) {
+      console.error("Error updating document:", error);
+      res.status(500).json({ error: "Failed to update document" });
+    }
+  });
+
   // Serve local files
   app.get("/local-files/:folder/:filename", (req, res) => {
     const { folder, filename } = req.params;

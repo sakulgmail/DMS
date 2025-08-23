@@ -1,4 +1,6 @@
-import { type User, type InsertUser, type Document, type InsertDocument, type UpdateDocument } from "@shared/schema";
+import { type User, type InsertUser, type Document, type InsertDocument, type UpdateDocument, users, documents } from "@shared/schema";
+import { db } from "./db";
+import { eq } from "drizzle-orm";
 import { randomUUID } from "crypto";
 
 export interface IStorage {
@@ -23,71 +25,36 @@ export interface IStorage {
   }>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-  private documents: Map<string, Document>;
-
-  constructor() {
-    this.users = new Map();
-    this.documents = new Map();
-    
-    // Create a default user for demo purposes
-    const defaultUser: User = {
-      id: "user-1",
-      username: "admin",
-      password: "password",
-      name: "John Doe",
-      email: "john.doe@example.com",
-      createdAt: new Date(),
-    };
-    this.users.set(defaultUser.id, defaultUser);
-  }
-
+export class DatabaseStorage implements IStorage {
   async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user || undefined;
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { 
-      ...insertUser, 
-      id,
-      email: insertUser.email ?? null,
-      createdAt: new Date()
-    };
-    this.users.set(id, user);
+    const [user] = await db
+      .insert(users)
+      .values(insertUser)
+      .returning();
     return user;
   }
 
   async createDocument(document: InsertDocument): Promise<Document> {
-    const id = randomUUID();
-    const doc: Document = {
-      ...document,
-      id,
-      uploadedAt: new Date(),
-      isActive: true,
-      client: document.client ?? null,
-      department: document.department ?? null,
-      owner: document.owner ?? null,
-      subject: document.subject ?? null,
-      startDate: document.startDate ?? null,
-      expiredDate: document.expiredDate ?? null,
-      dataClassification: document.dataClassification ?? null,
-      tags: document.tags ?? null,
-      uploadedBy: document.uploadedBy ?? null,
-    };
-    this.documents.set(id, doc);
+    const [doc] = await db
+      .insert(documents)
+      .values(document)
+      .returning();
     return doc;
   }
 
   async getDocument(id: string): Promise<Document | undefined> {
-    return this.documents.get(id);
+    const [doc] = await db.select().from(documents).where(eq(documents.id, id));
+    return doc || undefined;
   }
 
   async getDocuments(filters?: {
@@ -96,7 +63,10 @@ export class MemStorage implements IStorage {
     dateFilter?: string;
     uploadedBy?: string;
   }): Promise<Document[]> {
-    let docs = Array.from(this.documents.values()).filter(doc => doc.isActive);
+    let query = db.select().from(documents).where(eq(documents.isActive, true));
+    
+    const results = await query;
+    let docs = results;
 
     if (filters?.type && filters.type !== 'all') {
       docs = docs.filter(doc => {
@@ -106,10 +76,15 @@ export class MemStorage implements IStorage {
     }
 
     if (filters?.searchQuery) {
-      const query = filters.searchQuery.toLowerCase();
+      const searchQuery = filters.searchQuery.toLowerCase();
       docs = docs.filter(doc => 
-        doc.filename.toLowerCase().includes(query) ||
-        doc.originalName.toLowerCase().includes(query)
+        doc.filename.toLowerCase().includes(searchQuery) ||
+        doc.originalName.toLowerCase().includes(searchQuery) ||
+        doc.department?.toLowerCase().includes(searchQuery) ||
+        doc.owner?.toLowerCase().includes(searchQuery) ||
+        doc.client?.toLowerCase().includes(searchQuery) ||
+        doc.subject?.toLowerCase().includes(searchQuery) ||
+        doc.tags?.some(tag => tag.toLowerCase().includes(searchQuery))
       );
     }
 
@@ -145,22 +120,21 @@ export class MemStorage implements IStorage {
   }
 
   async updateDocument(id: string, updates: UpdateDocument): Promise<Document | undefined> {
-    const doc = this.documents.get(id);
-    if (!doc) return undefined;
-
-    const updatedDoc = { ...doc, ...updates };
-    this.documents.set(id, updatedDoc);
-    return updatedDoc;
+    const [doc] = await db
+      .update(documents)
+      .set(updates)
+      .where(eq(documents.id, id))
+      .returning();
+    return doc || undefined;
   }
 
   async deleteDocument(id: string): Promise<boolean> {
-    const doc = this.documents.get(id);
-    if (!doc) return false;
-
-    // Soft delete
-    const updatedDoc = { ...doc, isActive: false };
-    this.documents.set(id, updatedDoc);
-    return true;
+    const [doc] = await db
+      .update(documents)
+      .set({ isActive: false })
+      .where(eq(documents.id, id))
+      .returning();
+    return !!doc;
   }
 
   async getDocumentStats(): Promise<{
@@ -168,7 +142,7 @@ export class MemStorage implements IStorage {
     totalSize: number;
     recentUploads: number;
   }> {
-    const activeDocs = Array.from(this.documents.values()).filter(doc => doc.isActive);
+    const activeDocs = await db.select().from(documents).where(eq(documents.isActive, true));
     const totalFiles = activeDocs.length;
     const totalSize = activeDocs.reduce((sum, doc) => sum + doc.size, 0);
     
@@ -182,4 +156,4 @@ export class MemStorage implements IStorage {
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();

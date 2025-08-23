@@ -17,9 +17,13 @@ import {
   Tags,
   Trash2,
   FileText,
-  Image
+  Image,
+  Edit,
+  Building,
+  User
 } from "lucide-react";
 import FileUploadModal from "./FileUploadModal";
+import DocumentTagEditor from "./DocumentTagEditor";
 import { useFiles } from "@/hooks/useFiles";
 import { formatBytes, formatDate, getFileIcon } from "@/lib/fileUtils";
 
@@ -43,6 +47,8 @@ export default function FileExplorer({
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<Set<string>>(new Set());
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
+  const [editingDocument, setEditingDocument] = useState<any>(null);
+  const [showTagEditor, setShowTagEditor] = useState(false);
   const [dragOver, setDragOver] = useState(false);
 
   const { 
@@ -117,6 +123,16 @@ export default function FileExplorer({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+  };
+
+  const handleEditTags = (file: any) => {
+    setEditingDocument(file);
+    setShowTagEditor(true);
+  };
+
+  const handleCloseTagEditor = () => {
+    setShowTagEditor(false);
+    setEditingDocument(null);
   };
 
   return (
@@ -266,6 +282,7 @@ export default function FileExplorer({
                 <th className="text-left py-3 px-4 font-medium text-gray-700">Type</th>
                 <th className="text-left py-3 px-4 font-medium text-gray-700">Size</th>
                 <th className="text-left py-3 px-4 font-medium text-gray-700">Modified</th>
+                <th className="text-left py-3 px-4 font-medium text-gray-700">Metadata</th>
                 <th className="text-left py-3 px-4 font-medium text-gray-700">Actions</th>
               </tr>
             </thead>
@@ -304,6 +321,45 @@ export default function FileExplorer({
                     {formatDate(file.uploadedAt)}
                   </td>
                   <td className="py-3 px-4">
+                    <div className="flex flex-col space-y-1">
+                      {file.department && (
+                        <div className="text-xs text-gray-600">
+                          <Building className="inline h-3 w-3 mr-1" />
+                          {file.department}
+                        </div>
+                      )}
+                      {file.owner && (
+                        <div className="text-xs text-gray-600">
+                          <User className="inline h-3 w-3 mr-1" />
+                          {file.owner}
+                        </div>
+                      )}
+                      {file.tags && file.tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {file.tags.slice(0, 3).map((tag: string, index: number) => (
+                            <Badge key={index} variant="secondary" className="text-xs">
+                              {tag}
+                            </Badge>
+                          ))}
+                          {file.tags.length > 3 && (
+                            <Badge variant="outline" className="text-xs">
+                              +{file.tags.length - 3}
+                            </Badge>
+                          )}
+                        </div>
+                      )}
+                      {file.dataClassification && (
+                        <Badge 
+                          variant={file.dataClassification === 'Confidential' ? 'destructive' : 
+                                  file.dataClassification === 'Internal' ? 'default' : 'secondary'} 
+                          className="text-xs w-fit"
+                        >
+                          {file.dataClassification}
+                        </Badge>
+                      )}
+                    </div>
+                  </td>
+                  <td className="py-3 px-4">
                     <div className="flex items-center space-x-2">
                       <Button
                         variant="ghost"
@@ -327,9 +383,10 @@ export default function FileExplorer({
                         variant="ghost"
                         size="sm"
                         className="p-1 h-8 w-8 text-gray-400 hover:text-yellow-600"
-                        data-testid={`button-tags-${file.id}`}
+                        onClick={() => handleEditTags(file)}
+                        data-testid={`button-edit-tags-${file.id}`}
                       >
-                        <Tags className="h-4 w-4" />
+                        <Edit className="h-4 w-4" />
                       </Button>
                       <Button
                         variant="ghost"
@@ -389,6 +446,12 @@ export default function FileExplorer({
           refetch();
           setShowUploadModal(false);
         }}
+      />
+
+      <DocumentTagEditor
+        document={editingDocument}
+        isOpen={showTagEditor}
+        onClose={handleCloseTagEditor}
       />
     </Card>
   );

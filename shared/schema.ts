@@ -28,7 +28,8 @@ export const documents = pgTable("documents", {
   subject: text("subject"),
   startDate: timestamp("start_date"),
   expiredDate: timestamp("expired_date"),
-  dataClassification: text("data_classification"),
+  expiredDuration: integer("expired_duration"), // Duration in days
+  dataClassification: text("data_classification"), // Public, Internal, Confidential
   isActive: boolean("is_active").default(true),
 });
 
