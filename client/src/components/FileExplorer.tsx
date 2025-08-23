@@ -23,6 +23,8 @@ import {
   User
 } from "lucide-react";
 import FileUploadModal from "./FileUploadModal";
+import { SearchFilters, type SearchFiltersData } from "./SearchFilters";
+import { SearchHighlight } from "./SearchHighlight";
 import DocumentTagEditor from "./DocumentTagEditor";
 import { useFiles } from "@/hooks/useFiles";
 import { formatBytes, formatDate, getFileIcon } from "@/lib/fileUtils";
@@ -50,6 +52,7 @@ export default function FileExplorer({
   const [editingDocument, setEditingDocument] = useState<any>(null);
   const [showTagEditor, setShowTagEditor] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  const [advancedFilters, setAdvancedFilters] = useState<SearchFiltersData>({});
 
   const { 
     data: files, 
@@ -61,6 +64,7 @@ export default function FileExplorer({
     searchQuery,
     fileTypeFilter,
     dateFilter,
+    ...advancedFilters,
   });
 
   const handleSelectAll = (checked: boolean) => {
@@ -191,7 +195,7 @@ export default function FileExplorer({
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
             <Input
               type="text"
-              placeholder="Search files by name..."
+              placeholder="Search files by name, department, owner, client, subject..."
               className="pl-10"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
@@ -229,6 +233,14 @@ export default function FileExplorer({
             </Select>
           </div>
         </div>
+      </div>
+
+      {/* Advanced Filters */}
+      <div className="p-4 bg-white border-b border-gray-200">
+        <SearchFilters 
+          onFiltersChange={setAdvancedFilters}
+          initialFilters={advancedFilters}
+        />
       </div>
 
       {/* File Upload Area */}
@@ -301,7 +313,7 @@ export default function FileExplorer({
                       {getFileIcon(file.mimeType)}
                       <div className="ml-3">
                         <div className="font-medium text-gray-900" data-testid={`text-filename-${file.id}`}>
-                          {file.originalName}
+                          <SearchHighlight text={file.originalName} highlight={searchQuery} />
                         </div>
                         <div className="text-sm text-gray-500">
                           {file.filename.includes('.') && formatDate(file.uploadedAt)}
@@ -325,20 +337,26 @@ export default function FileExplorer({
                       {file.department && (
                         <div className="text-xs text-gray-600">
                           <Building className="inline h-3 w-3 mr-1" />
-                          {file.department}
+                          <SearchHighlight text={file.department} highlight={searchQuery} />
                         </div>
                       )}
                       {file.owner && (
                         <div className="text-xs text-gray-600">
                           <User className="inline h-3 w-3 mr-1" />
-                          {file.owner}
+                          <SearchHighlight text={file.owner} highlight={searchQuery} />
+                        </div>
+                      )}
+                      {file.client && (
+                        <div className="text-xs text-gray-600">
+                          <User className="inline h-3 w-3 mr-1" />
+                          <SearchHighlight text={file.client} highlight={searchQuery} />
                         </div>
                       )}
                       {file.tags && file.tags.length > 0 && (
                         <div className="flex flex-wrap gap-1">
                           {file.tags.slice(0, 3).map((tag: string, index: number) => (
                             <Badge key={index} variant="secondary" className="text-xs">
-                              {tag}
+                              <SearchHighlight text={tag} highlight={searchQuery} />
                             </Badge>
                           ))}
                           {file.tags.length > 3 && (

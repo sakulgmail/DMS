@@ -1,6 +1,6 @@
 import { type User, type InsertUser, type Document, type InsertDocument, type UpdateDocument, users, documents } from "@shared/schema";
 import { db } from "./db";
-import { eq } from "drizzle-orm";
+import { eq, and, or, like, gte, lte, inArray, sql, desc, asc, isNull } from "drizzle-orm";
 import { randomUUID } from "crypto";
 
 export interface IStorage {
@@ -15,6 +15,19 @@ export interface IStorage {
     searchQuery?: string;
     dateFilter?: string;
     uploadedBy?: string;
+    departments?: string[];
+    owners?: string[];
+    clients?: string[];
+    dataClassifications?: string[];
+    tags?: string[];
+    startDateFrom?: Date;
+    startDateTo?: Date;
+    expiredDateFrom?: Date;
+    expiredDateTo?: Date;
+    uploadedFrom?: Date;
+    uploadedTo?: Date;
+    sortBy?: 'name' | 'size' | 'uploaded' | 'modified';
+    sortOrder?: 'asc' | 'desc';
   }): Promise<Document[]>;
   updateDocument(id: string, updates: UpdateDocument): Promise<Document | undefined>;
   deleteDocument(id: string): Promise<boolean>;
@@ -22,6 +35,14 @@ export interface IStorage {
     totalFiles: number;
     totalSize: number;
     recentUploads: number;
+  }>;
+  
+  getSearchFilterOptions(): Promise<{
+    departments: string[];
+    owners: string[];
+    clients: string[];
+    dataClassifications: string[];
+    tags: string[];
   }>;
 }
 
@@ -62,36 +83,95 @@ export class DatabaseStorage implements IStorage {
     searchQuery?: string;
     dateFilter?: string;
     uploadedBy?: string;
+    departments?: string[];
+    owners?: string[];
+    clients?: string[];
+    dataClassifications?: string[];
+    tags?: string[];
+    startDateFrom?: Date;
+    startDateTo?: Date;
+    expiredDateFrom?: Date;
+    expiredDateTo?: Date;
+    uploadedFrom?: Date;
+    uploadedTo?: Date;
+    sortBy?: 'name' | 'size' | 'uploaded' | 'modified';
+    sortOrder?: 'asc' | 'desc';
   }): Promise<Document[]> {
-    let query = db.select().from(documents).where(eq(documents.isActive, true));
-    
-    const results = await query;
-    let docs = results;
+    // Build WHERE conditions
+    const whereConditions = [eq(documents.isActive, true)];
 
-    if (filters?.type && filters.type !== 'all') {
-      docs = docs.filter(doc => {
-        const extension = doc.filename.split('.').pop()?.toLowerCase();
-        return extension === filters.type;
-      });
-    }
-
-    if (filters?.searchQuery) {
-      const searchQuery = filters.searchQuery.toLowerCase();
-      docs = docs.filter(doc => 
-        doc.filename.toLowerCase().includes(searchQuery) ||
-        doc.originalName.toLowerCase().includes(searchQuery) ||
-        doc.department?.toLowerCase().includes(searchQuery) ||
-        doc.owner?.toLowerCase().includes(searchQuery) ||
-        doc.client?.toLowerCase().includes(searchQuery) ||
-        doc.subject?.toLowerCase().includes(searchQuery) ||
-        doc.tags?.some(tag => tag.toLowerCase().includes(searchQuery))
+    // Full-text search across multiple fields
+    if (filters?.searchQuery && filters.searchQuery.trim()) {
+      const searchTerm = `%${filters.searchQuery.toLowerCase()}%`;
+      whereConditions.push(
+        or(
+          like(sql`LOWER(${documents.filename})`, searchTerm),
+          like(sql`LOWER(${documents.originalName})`, searchTerm),
+          like(sql`LOWER(COALESCE(${documents.department}, ''))`, searchTerm),
+          like(sql`LOWER(COALESCE(${documents.owner}, ''))`, searchTerm),
+          like(sql`LOWER(COALESCE(${documents.client}, ''))`, searchTerm),
+          like(sql`LOWER(COALESCE(${documents.subject}, ''))`, searchTerm),
+          sql`EXISTS (
+            SELECT 1 FROM unnest(COALESCE(${documents.tags}, ARRAY[]::text[])) AS tag 
+            WHERE LOWER(tag) LIKE ${searchTerm}
+          )`
+        )!
       );
     }
 
-    if (filters?.uploadedBy) {
-      docs = docs.filter(doc => doc.uploadedBy === filters.uploadedBy);
+    // File type filter
+    if (filters?.type && filters.type !== 'all') {
+      const extension = `.${filters.type}`;
+      whereConditions.push(like(sql`LOWER(${documents.filename})`, `%${extension}`));
     }
 
+    // Array-based filters
+    if (filters?.departments && filters.departments.length > 0) {
+      whereConditions.push(inArray(documents.department, filters.departments));
+    }
+
+    if (filters?.owners && filters.owners.length > 0) {
+      whereConditions.push(inArray(documents.owner, filters.owners));
+    }
+
+    if (filters?.clients && filters.clients.length > 0) {
+      whereConditions.push(inArray(documents.client, filters.clients));
+    }
+
+    if (filters?.dataClassifications && filters.dataClassifications.length > 0) {
+      whereConditions.push(inArray(documents.dataClassification, filters.dataClassifications));
+    }
+
+    // Tag-based filtering
+    if (filters?.tags && filters.tags.length > 0) {
+      whereConditions.push(
+        sql`${documents.tags} && ${sql.raw(`'{${filters.tags.join(',')}}'::text[]`)}`
+      );
+    }
+
+    // Date range filters
+    if (filters?.startDateFrom) {
+      whereConditions.push(gte(documents.startDate, filters.startDateFrom));
+    }
+    if (filters?.startDateTo) {
+      whereConditions.push(lte(documents.startDate, filters.startDateTo));
+    }
+
+    if (filters?.expiredDateFrom) {
+      whereConditions.push(gte(documents.expiredDate, filters.expiredDateFrom));
+    }
+    if (filters?.expiredDateTo) {
+      whereConditions.push(lte(documents.expiredDate, filters.expiredDateTo));
+    }
+
+    if (filters?.uploadedFrom) {
+      whereConditions.push(gte(documents.uploadedAt, filters.uploadedFrom));
+    }
+    if (filters?.uploadedTo) {
+      whereConditions.push(lte(documents.uploadedAt, filters.uploadedTo));
+    }
+
+    // Legacy date filter support
     if (filters?.dateFilter && filters.dateFilter !== 'all') {
       const now = new Date();
       const filterDate = new Date();
@@ -99,24 +179,67 @@ export class DatabaseStorage implements IStorage {
       switch (filters.dateFilter) {
         case 'today':
           filterDate.setHours(0, 0, 0, 0);
+          whereConditions.push(gte(documents.uploadedAt, filterDate));
           break;
         case 'week':
           filterDate.setDate(now.getDate() - 7);
+          whereConditions.push(gte(documents.uploadedAt, filterDate));
           break;
         case 'month':
           filterDate.setMonth(now.getMonth() - 1);
+          whereConditions.push(gte(documents.uploadedAt, filterDate));
+          break;
+      }
+    }
+
+    if (filters?.uploadedBy) {
+      whereConditions.push(eq(documents.uploadedBy, filters.uploadedBy));
+    }
+
+    // Build and execute the query
+    const baseQuery = db.select().from(documents);
+    
+    let queryToExecute;
+    if (whereConditions.length > 0) {
+      queryToExecute = baseQuery.where(and(...whereConditions));
+    } else {
+      queryToExecute = baseQuery;
+    }
+
+    // Execute query and sort in memory for now
+    const results = await queryToExecute;
+    
+    // Apply sorting
+    const sortBy = filters?.sortBy || 'uploaded';
+    const sortOrder = filters?.sortOrder || 'desc';
+    
+    results.sort((a, b) => {
+      let aVal: any, bVal: any;
+      
+      switch (sortBy) {
+        case 'name':
+          aVal = a.originalName || '';
+          bVal = b.originalName || '';
+          break;
+        case 'size':
+          aVal = a.size;
+          bVal = b.size;
+          break;
+        case 'uploaded':
+        default:
+          aVal = a.uploadedAt?.getTime() || 0;
+          bVal = b.uploadedAt?.getTime() || 0;
           break;
       }
       
-      docs = docs.filter(doc => doc.uploadedAt && doc.uploadedAt >= filterDate);
-    }
-
-    return docs.sort((a, b) => {
-      if (a.uploadedAt && b.uploadedAt) {
-        return b.uploadedAt.getTime() - a.uploadedAt.getTime();
+      if (sortOrder === 'asc') {
+        return aVal < bVal ? -1 : aVal > bVal ? 1 : 0;
+      } else {
+        return aVal > bVal ? -1 : aVal < bVal ? 1 : 0;
       }
-      return 0;
     });
+
+    return results;
   }
 
   async updateDocument(id: string, updates: UpdateDocument): Promise<Document | undefined> {
@@ -153,6 +276,48 @@ export class DatabaseStorage implements IStorage {
     ).length;
 
     return { totalFiles, totalSize, recentUploads };
+  }
+
+  async getSearchFilterOptions(): Promise<{
+    departments: string[];
+    owners: string[];
+    clients: string[];
+    dataClassifications: string[];
+    tags: string[];
+  }> {
+    const activeDocs = await db.select().from(documents).where(eq(documents.isActive, true));
+
+    const departmentSet = new Set(activeDocs
+      .map(doc => doc.department)
+      .filter((dept): dept is string => dept !== null && dept !== undefined && dept.trim() !== '')
+    );
+    const departments = Array.from(departmentSet).sort();
+
+    const ownerSet = new Set(activeDocs
+      .map(doc => doc.owner)
+      .filter((owner): owner is string => owner !== null && owner !== undefined && owner.trim() !== '')
+    );
+    const owners = Array.from(ownerSet).sort();
+
+    const clientSet = new Set(activeDocs
+      .map(doc => doc.client)
+      .filter((client): client is string => client !== null && client !== undefined && client.trim() !== '')
+    );
+    const clients = Array.from(clientSet).sort();
+
+    const classificationSet = new Set(activeDocs
+      .map(doc => doc.dataClassification)
+      .filter((classification): classification is string => classification !== null && classification !== undefined && classification.trim() !== '')
+    );
+    const dataClassifications = Array.from(classificationSet).sort();
+
+    const allTags = activeDocs
+      .flatMap(doc => doc.tags || [])
+      .filter((tag): tag is string => tag !== null && tag !== undefined && tag.trim() !== '');
+    const tagSet = new Set(allTags);
+    const tags = Array.from(tagSet).sort();
+
+    return { departments, owners, clients, dataClassifications, tags };
   }
 }
 

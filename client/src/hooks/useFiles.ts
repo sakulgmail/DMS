@@ -7,6 +7,19 @@ interface UseFilesFilters {
   searchQuery?: string;
   fileTypeFilter?: string;
   dateFilter?: string;
+  departments?: string[];
+  owners?: string[];
+  clients?: string[];
+  dataClassifications?: string[];
+  tags?: string[];
+  startDateFrom?: Date;
+  startDateTo?: Date;
+  expiredDateFrom?: Date;
+  expiredDateTo?: Date;
+  uploadedFrom?: Date;
+  uploadedTo?: Date;
+  sortBy?: 'name' | 'size' | 'uploaded';
+  sortOrder?: 'asc' | 'desc';
 }
 
 export function useFiles(filters: UseFilesFilters = {}) {
@@ -18,12 +31,27 @@ export function useFiles(filters: UseFilesFilters = {}) {
     filters.searchQuery || "",
     filters.fileTypeFilter || "all",
     filters.dateFilter || "all",
+    filters.departments?.join(',') || "",
+    filters.owners?.join(',') || "",
+    filters.clients?.join(',') || "",
+    filters.dataClassifications?.join(',') || "",
+    filters.tags?.join(',') || "",
+    filters.startDateFrom?.toISOString() || "",
+    filters.startDateTo?.toISOString() || "",
+    filters.expiredDateFrom?.toISOString() || "",
+    filters.expiredDateTo?.toISOString() || "",
+    filters.uploadedFrom?.toISOString() || "",
+    filters.uploadedTo?.toISOString() || "",
+    filters.sortBy || "uploaded",
+    filters.sortOrder || "desc"
   ];
 
   const query = useQuery({
     queryKey,
     queryFn: async () => {
       const params = new URLSearchParams();
+      
+      // Basic filters
       if (filters.searchQuery) params.set("search", filters.searchQuery);
       if (filters.fileTypeFilter && filters.fileTypeFilter !== "all") {
         params.set("type", filters.fileTypeFilter);
@@ -31,6 +59,25 @@ export function useFiles(filters: UseFilesFilters = {}) {
       if (filters.dateFilter && filters.dateFilter !== "all") {
         params.set("dateFilter", filters.dateFilter);
       }
+      
+      // Advanced filters
+      if (filters.departments?.length) params.set("departments", filters.departments.join(','));
+      if (filters.owners?.length) params.set("owners", filters.owners.join(','));
+      if (filters.clients?.length) params.set("clients", filters.clients.join(','));
+      if (filters.dataClassifications?.length) params.set("dataClassifications", filters.dataClassifications.join(','));
+      if (filters.tags?.length) params.set("tags", filters.tags.join(','));
+      
+      // Date range filters
+      if (filters.startDateFrom) params.set("startDateFrom", filters.startDateFrom.toISOString());
+      if (filters.startDateTo) params.set("startDateTo", filters.startDateTo.toISOString());
+      if (filters.expiredDateFrom) params.set("expiredDateFrom", filters.expiredDateFrom.toISOString());
+      if (filters.expiredDateTo) params.set("expiredDateTo", filters.expiredDateTo.toISOString());
+      if (filters.uploadedFrom) params.set("uploadedFrom", filters.uploadedFrom.toISOString());
+      if (filters.uploadedTo) params.set("uploadedTo", filters.uploadedTo.toISOString());
+      
+      // Sorting
+      if (filters.sortBy) params.set("sortBy", filters.sortBy);
+      if (filters.sortOrder) params.set("sortOrder", filters.sortOrder);
       
       const response = await fetch(`/api/documents?${params.toString()}`);
       if (!response.ok) {

@@ -318,15 +318,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get documents with filtering
   app.get("/api/documents", async (req, res) => {
     try {
-      const { type, search, dateFilter, uploadedBy } = req.query;
+      const { 
+        search, type, dateFilter, uploadedBy,
+        departments, owners, clients, dataClassifications, tags,
+        startDateFrom, startDateTo, expiredDateFrom, expiredDateTo,
+        uploadedFrom, uploadedTo, sortBy, sortOrder
+      } = req.query;
       
-      const documents = await storage.getDocuments({
-        type: type as string,
+      const filters = {
         searchQuery: search as string,
+        type: type as string,
         dateFilter: dateFilter as string,
         uploadedBy: uploadedBy as string,
-      });
+        departments: departments ? (departments as string).split(',') : undefined,
+        owners: owners ? (owners as string).split(',') : undefined,
+        clients: clients ? (clients as string).split(',') : undefined,
+        dataClassifications: dataClassifications ? (dataClassifications as string).split(',') : undefined,
+        tags: tags ? (tags as string).split(',') : undefined,
+        startDateFrom: startDateFrom ? new Date(startDateFrom as string) : undefined,
+        startDateTo: startDateTo ? new Date(startDateTo as string) : undefined,
+        expiredDateFrom: expiredDateFrom ? new Date(expiredDateFrom as string) : undefined,
+        expiredDateTo: expiredDateTo ? new Date(expiredDateTo as string) : undefined,
+        uploadedFrom: uploadedFrom ? new Date(uploadedFrom as string) : undefined,
+        uploadedTo: uploadedTo ? new Date(uploadedTo as string) : undefined,
+        sortBy: (sortBy as 'name' | 'size' | 'uploaded' | 'modified') || 'uploaded',
+        sortOrder: (sortOrder as 'asc' | 'desc') || 'desc'
+      };
 
+      const documents = await storage.getDocuments(filters);
       res.json(documents);
     } catch (error) {
       console.error("Error fetching documents:", error);
@@ -413,6 +432,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error bulk deleting documents:", error);
       res.status(500).json({ error: "Failed to delete documents" });
+    }
+  });
+
+  // Get search filter options
+  app.get("/api/documents/search-options", async (req, res) => {
+    try {
+      const options = await storage.getSearchFilterOptions();
+      res.json(options);
+    } catch (error) {
+      console.error("Error fetching search options:", error);
+      res.status(500).json({ error: "Failed to fetch search options" });
     }
   });
 
