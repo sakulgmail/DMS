@@ -176,8 +176,6 @@ export default function LocalFileUploader({ isOpen, onClose, onUploadComplete }:
   const resetForm = () => {
     setSelectedFiles(null);
     setUploadFolder("documents");
-    setNewFolderName("");
-    setShowNewFolderInput(false);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
