@@ -59,6 +59,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Check if file exists endpoint
+  app.post("/api/documents/check-file-exists", async (req, res) => {
+    try {
+      const { filename, folder } = req.body;
+      
+      if (!filename || !folder) {
+        return res.status(400).json({ error: "Filename and folder are required" });
+      }
+      
+      const filePath = path.join(uploadsDir, folder, filename);
+      const exists = fs.existsSync(filePath);
+      
+      res.json({ exists });
+    } catch (error) {
+      console.error("Error checking file existence:", error);
+      res.status(500).json({ error: "Failed to check file existence" });
+    }
+  });
+
   // Local file upload endpoint
   app.post("/api/documents/upload-local", upload.single('file'), async (req, res) => {
     try {

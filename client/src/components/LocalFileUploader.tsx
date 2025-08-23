@@ -89,7 +89,39 @@ export default function LocalFileUploader({ isOpen, onClose, onUploadComplete }:
       for (let i = 0; i < selectedFiles.length; i++) {
         const file = selectedFiles[i];
         
-        // Create FormData for file upload (server will generate timestamp filename)
+        // Check if file already exists
+        const checkResponse = await fetch('/api/documents/check-file-exists', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            filename: file.name,
+            folder: uploadFolder,
+          }),
+        });
+
+        if (!checkResponse.ok) {
+          throw new Error(`Failed to check if ${file.name} exists`);
+        }
+
+        const { exists } = await checkResponse.json();
+
+        // If file exists, ask for confirmation
+        if (exists) {
+          const confirmed = window.confirm(
+            `File "${file.name}" already exists in the ${uploadFolder} folder.\n\nDo you want to overwrite it?`
+          );
+          
+          if (!confirmed) {
+            // Skip this file and continue with next
+            completedFiles++;
+            setUploadProgress((completedFiles / totalFiles) * 100);
+            continue;
+          }
+        }
+        
+        // Create FormData for file upload
         const formData = new FormData();
         formData.append('file', file);
         formData.append('folder', uploadFolder);
