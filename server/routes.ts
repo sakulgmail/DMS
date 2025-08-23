@@ -242,12 +242,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get available folders
+  // Get available folders (including nested subfolders)
   app.get("/api/documents/folders", async (req, res) => {
     try {
-      const folders = fs.readdirSync(uploadsDir, { withFileTypes: true })
-        .filter(dirent => dirent.isDirectory())
-        .map(dirent => dirent.name);
+      const folders: string[] = [];
+      
+      // Recursive function to scan all directories
+      const scanDirectory = (currentPath: string, relativePath: string = '') => {
+        try {
+          const items = fs.readdirSync(currentPath, { withFileTypes: true });
+          
+          for (const item of items) {
+            if (item.isDirectory()) {
+              const folderPath = relativePath ? `${relativePath}/${item.name}` : item.name;
+              folders.push(folderPath);
+              
+              // Recursively scan subdirectories
+              const fullPath = path.join(currentPath, item.name);
+              scanDirectory(fullPath, folderPath);
+            }
+          }
+        } catch (error) {
+          // Skip directories we can't read
+          console.warn(`Cannot read directory: ${currentPath}`, error);
+        }
+      };
+      
+      scanDirectory(uploadsDir);
+      
+      // Sort folders alphabetically
+      folders.sort();
       
       res.json({ folders });
     } catch (error) {
