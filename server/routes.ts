@@ -74,14 +74,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const filename = req.file.filename; // Use multer's generated filename
       const originalName = req.body.originalName || req.file.originalname;
       
-      console.log(`[DEBUG UPLOAD] File received, multer filename: ${filename}`);
-      console.log(`[DEBUG UPLOAD] Multer saved to: ${req.file.path}`);
-      console.log(`[DEBUG UPLOAD] Original name: ${originalName}`);
-      
-      // Verify the file was actually saved by multer
-      const expectedPath = path.join(uploadsDir, folder, filename);
-      console.log(`[DEBUG UPLOAD] Expected path: ${expectedPath}`);
-      console.log(`[DEBUG UPLOAD] File exists at expected path: ${fs.existsSync(expectedPath)}`);
       
       // Create local file path for serving
       const localPath = `/local-files/${folder}/${filename}`;
@@ -112,6 +104,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const { folder, filename } = req.params;
     // Normalize path for cross-platform compatibility
     const filePath = path.resolve(path.join(uploadsDir, folder, filename));
+    
+    console.log(`[FILE SERVE] Request URL: ${req.url}`);
+    console.log(`[FILE SERVE] Folder: ${folder}, Filename: ${filename}`);
+    console.log(`[FILE SERVE] Resolved path: ${filePath}`);
+    console.log(`[FILE SERVE] File exists: ${fs.existsSync(filePath)}`);
 
 
     // Handle preflight OPTIONS request
