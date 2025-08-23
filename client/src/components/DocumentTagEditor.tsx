@@ -159,7 +159,7 @@ export default function DocumentTagEditor({ document, isOpen, onClose }: Documen
                     </SelectItem>
                   ))}
                   {(!departmentSettings?.values || departmentSettings.values.length === 0) && (
-                    <SelectItem value="" disabled>
+                    <SelectItem value="no-departments" disabled>
                       No departments defined - Configure in Settings
                     </SelectItem>
                   )}
@@ -278,7 +278,7 @@ export default function DocumentTagEditor({ document, isOpen, onClose }: Documen
                   </SelectItem>
                 ))}
                 {(!dataClassificationSettings?.values || dataClassificationSettings.values.length === 0) && (
-                  <SelectItem value="" disabled>
+                  <SelectItem value="no-classifications" disabled>
                     No classifications defined - Configure in Settings
                   </SelectItem>
                 )}
@@ -316,7 +316,7 @@ export default function DocumentTagEditor({ document, isOpen, onClose }: Documen
                         </SelectItem>
                       ))}
                     {(tagSettings?.values || []).filter((tag: string) => !metadata.tags.includes(tag)).length === 0 && (
-                      <SelectItem value="" disabled>
+                      <SelectItem value="no-tags" disabled>
                         {(tagSettings?.values || []).length === 0 
                           ? "No tags defined - Configure in Settings"
                           : "All predefined tags already selected"
