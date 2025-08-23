@@ -90,8 +90,6 @@ export default function LocalFileUploader({ isOpen, onClose, onUploadComplete }:
         const file = selectedFiles[i];
         
         // Check if file already exists
-        console.log(`[DEBUG] Checking if file exists: ${file.name} in folder: ${uploadFolder}`);
-        
         const checkResponse = await fetch('/api/documents/check-file-exists', {
           method: 'POST',
           headers: {
@@ -108,17 +106,12 @@ export default function LocalFileUploader({ isOpen, onClose, onUploadComplete }:
         }
 
         const { exists } = await checkResponse.json();
-        console.log(`[DEBUG] File exists result for ${file.name}: ${exists}`);
 
         // If file exists, ask for confirmation
         if (exists) {
-          console.log(`[DEBUG] Showing confirmation dialog for ${file.name}`);
-          
           const confirmed = window.confirm(
             `File "${file.name}" already exists in the ${uploadFolder} folder.\n\nDo you want to overwrite it?`
           );
-          
-          console.log(`[DEBUG] User confirmed overwrite: ${confirmed}`);
           
           if (!confirmed) {
             // Skip this file and continue with next

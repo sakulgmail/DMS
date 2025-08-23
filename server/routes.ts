@@ -64,17 +64,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { filename, folder } = req.body;
       
-      console.log(`[SERVER DEBUG] Checking file existence: ${filename} in folder: ${folder}`);
-      
       if (!filename || !folder) {
         return res.status(400).json({ error: "Filename and folder are required" });
       }
       
       const filePath = path.join(uploadsDir, folder, filename);
       const exists = fs.existsSync(filePath);
-      
-      console.log(`[SERVER DEBUG] File path: ${filePath}`);
-      console.log(`[SERVER DEBUG] File exists: ${exists}`);
       
       res.json({ exists });
     } catch (error) {
