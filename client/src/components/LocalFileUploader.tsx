@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
-import { X, Upload, Folder, FolderPlus } from "lucide-react";
+import { X, Upload, Folder } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -18,10 +18,8 @@ interface LocalFileUploaderProps {
 export default function LocalFileUploader({ isOpen, onClose, onUploadComplete }: LocalFileUploaderProps) {
   const [selectedFiles, setSelectedFiles] = useState<FileList | null>(null);
   const [uploadFolder, setUploadFolder] = useState("documents");
-  const [newFolderName, setNewFolderName] = useState("");
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
-  const [showNewFolderInput, setShowNewFolderInput] = useState(false);
   const [availableFolders, setAvailableFolders] = useState<string[]>([]);
   const [isLoadingFolders, setIsLoadingFolders] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -79,51 +77,6 @@ export default function LocalFileUploader({ isOpen, onClose, onUploadComplete }:
       const dt = new DataTransfer();
       supportedFiles.forEach(file => dt.items.add(file));
       setSelectedFiles(dt.files);
-    }
-  };
-
-  const createNewFolder = async () => {
-    if (!newFolderName.trim()) {
-      toast({
-        title: "Error",
-        description: "Please enter a folder name",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    try {
-      const response = await fetch('/api/documents/folders', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ folderName: newFolderName.trim() }),
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        // Reload folders to include the new one
-        await loadFolders();
-        // Set the new folder as selected
-        setUploadFolder(data.folderName);
-        setNewFolderName("");
-        setShowNewFolderInput(false);
-        toast({
-          title: "Folder created",
-          description: data.message,
-        });
-      } else {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to create folder');
-      }
-    } catch (error) {
-      console.error('Error creating folder:', error);
-      toast({
-        title: "Error",
-        description: error instanceof Error ? error.message : "Failed to create folder",
-        variant: "destructive",
-      });
     }
   };
 
@@ -275,44 +228,11 @@ export default function LocalFileUploader({ isOpen, onClose, onUploadComplete }:
                   ))}
                   {!isLoadingFolders && availableFolders.length === 0 && (
                     <SelectItem value="no-folders" disabled>
-                      No folders found - Create one below
+                      No folders found - Create folders manually in file system
                     </SelectItem>
                   )}
                 </SelectContent>
               </Select>
-              
-              {!showNewFolderInput ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowNewFolderInput(true)}
-                  disabled={isUploading}
-                  data-testid="button-create-folder"
-                >
-                  <FolderPlus className="h-4 w-4 mr-2" />
-                  Create New Folder
-                </Button>
-              ) : (
-                <div className="flex gap-2">
-                  <Input
-                    placeholder="Enter folder name"
-                    value={newFolderName}
-                    onChange={(e) => setNewFolderName(e.target.value)}
-                    data-testid="input-new-folder"
-                  />
-                  <Button onClick={createNewFolder} size="sm" data-testid="button-confirm-folder">
-                    Create
-                  </Button>
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    onClick={() => setShowNewFolderInput(false)}
-                    data-testid="button-cancel-folder"
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              )}
             </div>
           </div>
 
