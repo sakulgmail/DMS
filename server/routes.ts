@@ -70,6 +70,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const filename = req.body.filename || req.file.filename;
       const originalName = req.body.originalName || req.file.originalname;
       
+      console.log(`[DEBUG UPLOAD] File received: ${filename}`);
+      console.log(`[DEBUG UPLOAD] Multer saved to: ${req.file.path}`);
+      console.log(`[DEBUG UPLOAD] Expected filename: ${req.file.filename}`);
+      
+      // Verify the file was actually saved by multer
+      const expectedPath = path.join(uploadsDir, folder, filename);
+      console.log(`[DEBUG UPLOAD] Expected path: ${expectedPath}`);
+      console.log(`[DEBUG UPLOAD] File exists at expected path: ${fs.existsSync(expectedPath)}`);
+      
       // Create local file path for serving
       const localPath = `/local-files/${folder}/${filename}`;
 
