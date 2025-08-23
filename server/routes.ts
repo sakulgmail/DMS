@@ -1,0 +1,303 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
+import { insertDocumentSchema, updateDocumentSchema } from "@shared/schema";
+import { z } from "zod";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
+import { promisify } from "util";
+
+const mkdirAsync = promisify(fs.mkdir);
+const accessAsync = promisify(fs.access);
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  
+  // Set up local file storage directory
+  const uploadsDir = path.join(process.cwd(), 'uploads');
+  
+  // Ensure uploads directory exists
+  try {
+    await accessAsync(uploadsDir);
+  } catch {
+    await mkdirAsync(uploadsDir, { recursive: true });
+  }
+
+  // Configure multer for local file uploads
+  const storage_multer = multer.diskStorage({
+    destination: async (req, file, cb) => {
+      const folder = req.body.folder || 'documents';
+      const folderPath = path.join(uploadsDir, folder);
+      
+      try {
+        await accessAsync(folderPath);
+      } catch {
+        await mkdirAsync(folderPath, { recursive: true });
+      }
+      
+      cb(null, folderPath);
+    },
+    filename: (req, file, cb) => {
+      const customFilename = req.body.filename || file.originalname;
+      cb(null, customFilename);
+    }
+  });
+
+  const upload = multer({ 
+    storage: storage_multer,
+    limits: { 
+      fileSize: 10 * 1024 * 1024 // 10MB limit
+    },
+    fileFilter: (req, file, cb) => {
+      const allowedTypes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png'];
+      if (allowedTypes.includes(file.mimetype)) {
+        cb(null, true);
+      } else {
+        cb(new Error('Only PDF, JPG, and PNG files are allowed'));
+      }
+    }
+  });
+
+  // Local file upload endpoint
+  app.post("/api/documents/upload-local", upload.single('file'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "No file uploaded" });
+      }
+
+      const folder = req.body.folder || 'documents';
+      const filename = req.body.filename || req.file.filename;
+      const originalName = req.body.originalName || req.file.originalname;
+      
+      // Create local file path for serving
+      const localPath = `/local-files/${folder}/${filename}`;
+
+      // Create document record in storage
+      const document = await storage.createDocument({
+        filename: filename,
+        originalName: originalName,
+        mimeType: req.file.mimetype,
+        size: req.file.size,
+        objectPath: localPath,
+        uploadedBy: "user-1", // Default user for demo
+      });
+
+      res.status(201).json({
+        success: true,
+        document,
+        message: `File uploaded to ${folder} folder`
+      });
+    } catch (error) {
+      console.error("Local upload error:", error);
+      res.status(500).json({ error: "Failed to upload file" });
+    }
+  });
+
+  // Serve local files
+  app.get("/local-files/:folder/:filename", (req, res) => {
+    const { folder, filename } = req.params;
+    const filePath = path.join(uploadsDir, folder, filename);
+    
+    // Check if file exists
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ error: "File not found" });
+    }
+
+    // Set appropriate headers
+    const stat = fs.statSync(filePath);
+    const ext = path.extname(filename).toLowerCase();
+    
+    let contentType = 'application/octet-stream';
+    if (ext === '.pdf') contentType = 'application/pdf';
+    else if (['.jpg', '.jpeg'].includes(ext)) contentType = 'image/jpeg';
+    else if (ext === '.png') contentType = 'image/png';
+
+    res.set({
+      'Content-Type': contentType,
+      'Content-Length': stat.size,
+      'Content-Disposition': `inline; filename="${filename}"`,
+    });
+
+    // Stream the file
+    const stream = fs.createReadStream(filePath);
+    stream.pipe(res);
+  });
+
+  // Get available folders
+  app.get("/api/documents/folders", async (req, res) => {
+    try {
+      const folders = fs.readdirSync(uploadsDir, { withFileTypes: true })
+        .filter(dirent => dirent.isDirectory())
+        .map(dirent => dirent.name);
+      
+      res.json({ folders });
+    } catch (error) {
+      console.error("Error getting folders:", error);
+      res.json({ folders: [] });
+    }
+  });
+  
+  // Serve public objects (uploaded files)
+  app.get("/objects/:objectPath(*)", async (req, res) => {
+    const objectStorageService = new ObjectStorageService();
+    try {
+      const objectFile = await objectStorageService.getObjectEntityFile(req.path);
+      objectStorageService.downloadObject(objectFile, res);
+    } catch (error) {
+      console.error("Error serving object:", error);
+      if (error instanceof ObjectNotFoundError) {
+        return res.sendStatus(404);
+      }
+      return res.sendStatus(500);
+    }
+  });
+
+  // Get upload URL for file upload
+  app.post("/api/documents/upload-url", async (req, res) => {
+    try {
+      const objectStorageService = new ObjectStorageService();
+      const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+      res.json({ uploadURL });
+    } catch (error) {
+      console.error("Error getting upload URL:", error);
+      res.status(500).json({ error: "Failed to get upload URL" });
+    }
+  });
+
+  // Create document after upload
+  app.post("/api/documents", async (req, res) => {
+    try {
+      const validation = insertDocumentSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ 
+          error: "Invalid document data", 
+          details: validation.error.issues 
+        });
+      }
+
+      const document = await storage.createDocument(validation.data);
+      
+      // Set object ACL policy for the uploaded file
+      if (document.objectPath) {
+        const objectStorageService = new ObjectStorageService();
+        await objectStorageService.trySetObjectEntityAclPolicy(
+          document.objectPath,
+          {
+            owner: document.uploadedBy || "anonymous",
+            visibility: "public",
+          }
+        );
+      }
+
+      res.status(201).json(document);
+    } catch (error) {
+      console.error("Error creating document:", error);
+      res.status(500).json({ error: "Failed to create document" });
+    }
+  });
+
+  // Get documents with filtering
+  app.get("/api/documents", async (req, res) => {
+    try {
+      const { type, search, dateFilter, uploadedBy } = req.query;
+      
+      const documents = await storage.getDocuments({
+        type: type as string,
+        searchQuery: search as string,
+        dateFilter: dateFilter as string,
+        uploadedBy: uploadedBy as string,
+      });
+
+      res.json(documents);
+    } catch (error) {
+      console.error("Error fetching documents:", error);
+      res.status(500).json({ error: "Failed to fetch documents" });
+    }
+  });
+
+  // Get single document
+  app.get("/api/documents/:id", async (req, res) => {
+    try {
+      const document = await storage.getDocument(req.params.id);
+      if (!document) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+      res.json(document);
+    } catch (error) {
+      console.error("Error fetching document:", error);
+      res.status(500).json({ error: "Failed to fetch document" });
+    }
+  });
+
+  // Update document
+  app.put("/api/documents/:id", async (req, res) => {
+    try {
+      const validation = updateDocumentSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ 
+          error: "Invalid update data", 
+          details: validation.error.issues 
+        });
+      }
+
+      const document = await storage.updateDocument(req.params.id, validation.data);
+      if (!document) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+      
+      res.json(document);
+    } catch (error) {
+      console.error("Error updating document:", error);
+      res.status(500).json({ error: "Failed to update document" });
+    }
+  });
+
+  // Delete document
+  app.delete("/api/documents/:id", async (req, res) => {
+    try {
+      const success = await storage.deleteDocument(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting document:", error);
+      res.status(500).json({ error: "Failed to delete document" });
+    }
+  });
+
+  // Get document statistics
+  app.get("/api/documents/stats", async (req, res) => {
+    try {
+      const stats = await storage.getDocumentStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching stats:", error);
+      res.status(500).json({ error: "Failed to fetch statistics" });
+    }
+  });
+
+  // Bulk delete documents
+  app.post("/api/documents/bulk-delete", async (req, res) => {
+    try {
+      const { ids } = req.body;
+      if (!Array.isArray(ids)) {
+        return res.status(400).json({ error: "Invalid document IDs" });
+      }
+
+      const results = await Promise.all(
+        ids.map(id => storage.deleteDocument(id))
+      );
+      
+      const deletedCount = results.filter(Boolean).length;
+      res.json({ deletedCount, total: ids.length });
+    } catch (error) {
+      console.error("Error bulk deleting documents:", error);
+      res.status(500).json({ error: "Failed to delete documents" });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}
