@@ -35,11 +35,7 @@ interface DocumentTagEditorProps {
   onClose: () => void;
 }
 
-const DATA_CLASSIFICATIONS = [
-  { value: "Public", label: "Public", description: "Information available to general public" },
-  { value: "Internal", label: "Internal", description: "Information for internal use within organization" },
-  { value: "Confidential", label: "Confidential", description: "Sensitive information requiring protection" },
-];
+// Data classifications are now managed through settings
 
 export default function DocumentTagEditor({ document, isOpen, onClose }: DocumentTagEditorProps) {
   const { toast } = useToast();
@@ -74,6 +70,15 @@ export default function DocumentTagEditor({ document, isOpen, onClose }: Documen
     queryFn: async () => {
       const response = await fetch('/api/settings/tags');
       if (!response.ok) throw new Error('Failed to fetch tags');
+      return response.json();
+    }
+  });
+
+  const { data: dataClassificationSettings } = useQuery({
+    queryKey: ['/api/settings/dataClassifications'],
+    queryFn: async () => {
+      const response = await fetch('/api/settings/dataClassifications');
+      if (!response.ok) throw new Error('Failed to fetch data classifications');
       return response.json();
     }
   });
@@ -261,20 +266,22 @@ export default function DocumentTagEditor({ document, isOpen, onClose }: Documen
 
           {/* Data Classification */}
           <div>
-            <Label>Data Classification (ISO 27001)</Label>
+            <Label>Data Classification</Label>
             <Select value={metadata.dataClassification} onValueChange={(value) => setMetadata(prev => ({ ...prev, dataClassification: value }))}>
               <SelectTrigger data-testid="select-data-classification">
                 <SelectValue placeholder="Select classification level" />
               </SelectTrigger>
               <SelectContent>
-                {DATA_CLASSIFICATIONS.map((classification) => (
-                  <SelectItem key={classification.value} value={classification.value}>
-                    <div>
-                      <div className="font-medium">{classification.label}</div>
-                      <div className="text-xs text-gray-500">{classification.description}</div>
-                    </div>
+                {(dataClassificationSettings?.values || []).map((classification: string) => (
+                  <SelectItem key={classification} value={classification}>
+                    {classification}
                   </SelectItem>
                 ))}
+                {(!dataClassificationSettings?.values || dataClassificationSettings.values.length === 0) && (
+                  <SelectItem value="" disabled>
+                    No classifications defined - Configure in Settings
+                  </SelectItem>
+                )}
               </SelectContent>
             </Select>
           </div>

@@ -28,6 +28,7 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const [tagInput, setTagInput] = useState("");
   const [ownerInput, setOwnerInput] = useState("");
   const [clientInput, setClientInput] = useState("");
+  const [dataClassificationInput, setDataClassificationInput] = useState("");
   
   // Fetch settings
   const { data: departments, isLoading: loadingDepartments } = useQuery({
@@ -62,6 +63,15 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     queryFn: async () => {
       const response = await fetch('/api/settings/clients');
       if (!response.ok) throw new Error('Failed to fetch clients');
+      return response.json();
+    }
+  });
+
+  const { data: dataClassifications, isLoading: loadingDataClassifications } = useQuery({
+    queryKey: ['/api/settings/dataClassifications'],
+    queryFn: async () => {
+      const response = await fetch('/api/settings/dataClassifications');
+      if (!response.ok) throw new Error('Failed to fetch data classifications');
       return response.json();
     }
   });
@@ -111,6 +121,9 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
       case 'clients':
         currentValues = clients?.values || [];
         break;
+      case 'dataClassifications':
+        currentValues = dataClassifications?.values || [];
+        break;
     }
 
     if (!currentValues.includes(value.trim())) {
@@ -136,6 +149,9 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         break;
       case 'clients':
         currentValues = clients?.values || [];
+        break;
+      case 'dataClassifications':
+        currentValues = dataClassifications?.values || [];
         break;
     }
 
@@ -214,11 +230,12 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         </DialogHeader>
 
         <Tabs defaultValue="departments" className="w-full">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="departments">Departments</TabsTrigger>
             <TabsTrigger value="tags">Tags</TabsTrigger>
             <TabsTrigger value="owners">Owners</TabsTrigger>
             <TabsTrigger value="clients">Clients</TabsTrigger>
+            <TabsTrigger value="dataClassifications">Classifications</TabsTrigger>
           </TabsList>
           
           <TabsContent value="departments" className="mt-6">
@@ -235,6 +252,10 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
           
           <TabsContent value="clients" className="mt-6">
             {renderSettingsTab("clients", clients, loadingClients, clientInput, setClientInput, "Client")}
+          </TabsContent>
+          
+          <TabsContent value="dataClassifications" className="mt-6">
+            {renderSettingsTab("dataClassifications", dataClassifications, loadingDataClassifications, dataClassificationInput, setDataClassificationInput, "Data Classification")}
           </TabsContent>
         </Tabs>
 

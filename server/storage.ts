@@ -309,11 +309,19 @@ export class DatabaseStorage implements IStorage {
     );
     const clients = Array.from(clientSet).sort();
 
-    const classificationSet = new Set(activeDocs
+    // Get data classifications from both documents and settings
+    const docClassificationSet = new Set(activeDocs
       .map(doc => doc.dataClassification)
       .filter((classification): classification is string => classification !== null && classification !== undefined && classification.trim() !== '')
     );
-    const dataClassifications = Array.from(classificationSet).sort();
+    
+    // Also get predefined classifications from settings
+    const settingsClassifications = await this.getSettingsByCategory('dataClassifications');
+    const predefinedClassifications = settingsClassifications?.values || [];
+    
+    // Combine both sources
+    const allClassifications = new Set([...Array.from(docClassificationSet), ...predefinedClassifications]);
+    const dataClassifications = Array.from(allClassifications).sort();
 
     const allTags = activeDocs
       .flatMap(doc => doc.tags || [])
