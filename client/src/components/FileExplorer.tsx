@@ -103,8 +103,10 @@ export default function FileExplorer({
   };
 
   const handleViewFile = (file: any) => {
-    // Open file in new tab
-    window.open(file.objectPath, '_blank');
+    // Create absolute URL for proper PDF viewing
+    const baseUrl = window.location.origin;
+    const absoluteUrl = `${baseUrl}${file.objectPath}`;
+    window.open(absoluteUrl, '_blank');
   };
 
   const handleDownloadFile = (file: any) => {

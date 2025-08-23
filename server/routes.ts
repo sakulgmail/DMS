@@ -98,6 +98,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/local-files/:folder/:filename", (req, res) => {
     const { folder, filename } = req.params;
     const filePath = path.join(uploadsDir, folder, filename);
+
+    // Handle preflight OPTIONS request
+    if (req.method === 'OPTIONS') {
+      res.set({
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+        'Access-Control-Allow-Headers': 'Range, Content-Range, Content-Length',
+      });
+      return res.status(200).end();
+    }
     
     // Check if file exists
     if (!fs.existsSync(filePath)) {
@@ -119,13 +129,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       'Content-Length': stat.size.toString(),
       'Accept-Ranges': 'bytes',
       'Cache-Control': 'public, max-age=3600',
-      'Cross-Origin-Embedder-Policy': 'unsafe-none',
-      'Cross-Origin-Resource-Policy': 'cross-origin',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+      'Access-Control-Allow-Headers': 'Range, Content-Range, Content-Length',
+      'X-Content-Type-Options': 'nosniff',
     });
 
     // For PDFs, ensure they display inline in browser
     if (ext === '.pdf') {
-      res.set('Content-Disposition', `inline; filename="${filename}"`);
+      res.set({
+        'Content-Disposition': `inline; filename="${filename}"`,
+        'X-Frame-Options': 'SAMEORIGIN',
+      });
     }
 
     // Handle range requests for PDFs
