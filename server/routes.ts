@@ -97,11 +97,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Serve local files
   app.get("/local-files/:folder/:filename", (req, res) => {
     const { folder, filename } = req.params;
-    const filePath = path.join(uploadsDir, folder, filename);
+    // Normalize path for cross-platform compatibility
+    const filePath = path.resolve(path.join(uploadsDir, folder, filename));
 
-    console.log(`[DEBUG] File request - folder: ${folder}, filename: ${filename}`);
-    console.log(`[DEBUG] Looking for file at: ${filePath}`);
-    console.log(`[DEBUG] File exists: ${fs.existsSync(filePath)}`);
 
     // Handle preflight OPTIONS request
     if (req.method === 'OPTIONS') {
@@ -115,17 +113,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     
     // Check if file exists
     if (!fs.existsSync(filePath)) {
-      console.log(`[DEBUG] File not found at: ${filePath}`);
-      // List what files are actually in the directory
-      try {
-        const dirPath = path.join(uploadsDir, folder);
-        if (fs.existsSync(dirPath)) {
-          const files = fs.readdirSync(dirPath);
-          console.log(`[DEBUG] Files in ${dirPath}:`, files);
-        }
-      } catch (e) {
-        console.log(`[DEBUG] Could not read directory: ${e}`);
-      }
       return res.status(404).json({ error: "File not found" });
     }
 
@@ -133,13 +120,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const stat = fs.statSync(filePath);
     const ext = path.extname(filename).toLowerCase();
     
+    // Enhanced MIME type detection for cross-platform compatibility
     let contentType = 'application/octet-stream';
-    if (ext === '.pdf') contentType = 'application/pdf';
-    else if (['.jpg', '.jpeg'].includes(ext)) contentType = 'image/jpeg';
-    else if (ext === '.png') contentType = 'image/png';
+    switch (ext) {
+      case '.pdf':
+        contentType = 'application/pdf';
+        break;
+      case '.jpg':
+      case '.jpeg':
+        contentType = 'image/jpeg';
+        break;
+      case '.png':
+        contentType = 'image/png';
+        break;
+      default:
+        contentType = 'application/octet-stream';
+    }
 
-    // Set headers for proper PDF viewing
-    res.set({
+
+    // Set headers for proper PDF viewing (Windows compatible)
+    const headers: Record<string, string> = {
       'Content-Type': contentType,
       'Content-Length': stat.size.toString(),
       'Accept-Ranges': 'bytes',
@@ -148,15 +148,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
       'Access-Control-Allow-Headers': 'Range, Content-Range, Content-Length',
       'X-Content-Type-Options': 'nosniff',
-    });
+      'Last-Modified': stat.mtime.toUTCString(),
+    };
 
     // For PDFs, ensure they display inline in browser
     if (ext === '.pdf') {
-      res.set({
-        'Content-Disposition': `inline; filename="${filename}"`,
-        'X-Frame-Options': 'SAMEORIGIN',
-      });
+      headers['Content-Disposition'] = `inline; filename="${filename}"`;
+      headers['X-Frame-Options'] = 'SAMEORIGIN';
+      // Additional headers for Windows PDF viewing
+      headers['X-Accel-Buffering'] = 'no';
+      headers['X-Sendfile-Type'] = 'X-Accel-Redirect';
     }
+
+    res.set(headers);
 
     // Handle range requests for PDFs
     const range = req.headers.range;
