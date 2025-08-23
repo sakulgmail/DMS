@@ -1,0 +1,22 @@
+// Dev vs Prod Flow
+digraph {
+	rankdir=LR size=8
+	dev_user [label="👨‍💻 Developer (Dev PC)" color=lightblue shape=box style=filled]
+	vite_dev [label="Vite Dev Server
+(port 5173)" color=orange shape=box]
+	node_dev [label="Node Backend
+(port 5001)" color=lightgreen shape=box]
+	dev_user -> vite_dev [label="npm run dev → Frontend"]
+	vite_dev -> node_dev [label="API requests → localhost:5001"]
+	prod_user [label="🌐 End User (Browser)" color=lightblue shape=box style=filled]
+	caddy [label="Caddy Reverse Proxy
+(HTTPS)" color=red shape=box]
+	frontend_build [label="Frontend Static Files
+(dist/)" color=orange shape=box]
+	backend_prod [label="Node Backend
+(port 5001)" color=lightgreen shape=box]
+	prod_user -> caddy [label="Access https://license.lokate.org"]
+	caddy -> frontend_build [label="Serves static frontend"]
+	caddy -> backend_prod [label="Proxies /api/*"]
+	fontsize=20 label="Dev vs Prod Flow"
+}

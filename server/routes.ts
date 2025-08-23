@@ -113,15 +113,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     else if (['.jpg', '.jpeg'].includes(ext)) contentType = 'image/jpeg';
     else if (ext === '.png') contentType = 'image/png';
 
+    // Set headers for proper PDF viewing
     res.set({
       'Content-Type': contentType,
-      'Content-Length': stat.size,
-      'Content-Disposition': `inline; filename="${filename}"`,
+      'Content-Length': stat.size.toString(),
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': 'public, max-age=3600',
+      'Cross-Origin-Embedder-Policy': 'unsafe-none',
+      'Cross-Origin-Resource-Policy': 'cross-origin',
     });
 
-    // Stream the file
-    const stream = fs.createReadStream(filePath);
-    stream.pipe(res);
+    // For PDFs, ensure they display inline in browser
+    if (ext === '.pdf') {
+      res.set('Content-Disposition', `inline; filename="${filename}"`);
+    }
+
+    // Handle range requests for PDFs
+    const range = req.headers.range;
+    if (range && ext === '.pdf') {
+      const parts = range.replace(/bytes=/, "").split("-");
+      const start = parseInt(parts[0], 10);
+      const end = parts[1] ? parseInt(parts[1], 10) : stat.size - 1;
+      const chunksize = (end - start) + 1;
+      
+      res.status(206);
+      res.set({
+        'Content-Range': `bytes ${start}-${end}/${stat.size}`,
+        'Content-Length': chunksize.toString(),
+      });
+      
+      const stream = fs.createReadStream(filePath, { start, end });
+      stream.pipe(res);
+    } else {
+      // Stream the entire file
+      const stream = fs.createReadStream(filePath);
+      stream.on('error', (err) => {
+        console.error('File stream error:', err);
+        if (!res.headersSent) {
+          res.status(500).json({ error: 'Error streaming file' });
+        }
+      });
+      stream.pipe(res);
+    }
   });
 
   // Get available folders
