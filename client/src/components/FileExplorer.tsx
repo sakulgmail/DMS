@@ -20,12 +20,14 @@ import {
   Image,
   Edit,
   Building,
-  User
+  User,
+  Settings
 } from "lucide-react";
 import FileUploadModal from "./FileUploadModal";
 import { SearchFilters, type SearchFiltersData } from "./SearchFilters";
 import { SearchHighlight } from "./SearchHighlight";
 import DocumentTagEditor from "./DocumentTagEditor";
+import SettingsModal from "./SettingsModal";
 import { useFiles } from "@/hooks/useFiles";
 import { formatBytes, formatDate, getFileIcon } from "@/lib/fileUtils";
 
@@ -53,6 +55,7 @@ export default function FileExplorer({
   const [showTagEditor, setShowTagEditor] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [advancedFilters, setAdvancedFilters] = useState<SearchFiltersData>({});
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
 
   const { 
     data: files, 
@@ -182,6 +185,15 @@ export default function FileExplorer({
             >
               <Plus className="h-4 w-4 mr-2" />
               Upload Files
+            </Button>
+            
+            <Button 
+              variant="outline"
+              onClick={() => setShowSettingsModal(true)}
+              data-testid="button-settings"
+            >
+              <Settings className="h-4 w-4 mr-2" />
+              Settings
             </Button>
           </div>
         </div>
@@ -470,6 +482,11 @@ export default function FileExplorer({
         document={editingDocument}
         isOpen={showTagEditor}
         onClose={handleCloseTagEditor}
+      />
+
+      <SettingsModal
+        isOpen={showSettingsModal}
+        onClose={() => setShowSettingsModal(false)}
       />
     </Card>
   );

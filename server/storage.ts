@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type Document, type InsertDocument, type UpdateDocument, users, documents } from "@shared/schema";
+import { type User, type InsertUser, type Document, type InsertDocument, type UpdateDocument, type Settings, type InsertSettings, type UpdateSettings, users, documents, settings } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, like, gte, lte, inArray, sql, desc, asc, isNull } from "drizzle-orm";
 import { randomUUID } from "crypto";
@@ -44,6 +44,10 @@ export interface IStorage {
     dataClassifications: string[];
     tags: string[];
   }>;
+  
+  getSettings(): Promise<Settings[]>;
+  getSettingsByCategory(category: string): Promise<Settings | undefined>;
+  updateSettings(category: string, values: string[]): Promise<Settings>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -318,6 +322,42 @@ export class DatabaseStorage implements IStorage {
     const tags = Array.from(tagSet).sort();
 
     return { departments, owners, clients, dataClassifications, tags };
+  }
+
+  async getSettings(): Promise<Settings[]> {
+    return await db.select().from(settings);
+  }
+
+  async getSettingsByCategory(category: string): Promise<Settings | undefined> {
+    const [setting] = await db.select().from(settings).where(eq(settings.category, category));
+    return setting || undefined;
+  }
+
+  async updateSettings(category: string, values: string[]): Promise<Settings> {
+    // First try to update existing setting
+    const existing = await this.getSettingsByCategory(category);
+    
+    if (existing) {
+      const [updated] = await db
+        .update(settings)
+        .set({ 
+          values, 
+          updatedAt: new Date() 
+        })
+        .where(eq(settings.category, category))
+        .returning();
+      return updated;
+    } else {
+      // Create new setting if it doesn't exist
+      const [created] = await db
+        .insert(settings)
+        .values({ 
+          category, 
+          values 
+        })
+        .returning();
+      return created;
+    }
   }
 }
 

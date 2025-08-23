@@ -12,7 +12,7 @@ import { format } from "date-fns";
 import { CalendarIcon, X, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 interface Document {
   id: string;
@@ -58,6 +58,25 @@ export default function DocumentTagEditor({ document, isOpen, onClose }: Documen
   });
 
   const [newTag, setNewTag] = useState("");
+
+  // Fetch predefined settings
+  const { data: departmentSettings } = useQuery({
+    queryKey: ['/api/settings/departments'],
+    queryFn: async () => {
+      const response = await fetch('/api/settings/departments');
+      if (!response.ok) throw new Error('Failed to fetch departments');
+      return response.json();
+    }
+  });
+
+  const { data: tagSettings } = useQuery({
+    queryKey: ['/api/settings/tags'],
+    queryFn: async () => {
+      const response = await fetch('/api/settings/tags');
+      if (!response.ok) throw new Error('Failed to fetch tags');
+      return response.json();
+    }
+  });
 
   const updateDocument = useMutation({
     mutationFn: async (updates: any) => {
@@ -120,14 +139,27 @@ export default function DocumentTagEditor({ document, isOpen, onClose }: Documen
           {/* Basic Information */}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <Label htmlFor="department">Department</Label>
-              <Input
-                id="department"
-                value={metadata.department}
-                onChange={(e) => setMetadata(prev => ({ ...prev, department: e.target.value }))}
-                placeholder="Enter department"
-                data-testid="input-department"
-              />
+              <Label>Department</Label>
+              <Select 
+                value={metadata.department} 
+                onValueChange={(value) => setMetadata(prev => ({ ...prev, department: value }))}
+              >
+                <SelectTrigger data-testid="select-department">
+                  <SelectValue placeholder="Select department" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(departmentSettings?.values || []).map((dept: string) => (
+                    <SelectItem key={dept} value={dept}>
+                      {dept}
+                    </SelectItem>
+                  ))}
+                  {(!departmentSettings?.values || departmentSettings.values.length === 0) && (
+                    <SelectItem value="" disabled>
+                      No departments defined - Configure in Settings
+                    </SelectItem>
+                  )}
+                </SelectContent>
+              </Select>
             </div>
             <div>
               <Label htmlFor="owner">Owner</Label>
@@ -250,27 +282,78 @@ export default function DocumentTagEditor({ document, isOpen, onClose }: Documen
           {/* Tags */}
           <div>
             <Label>Tags</Label>
-            <div className="flex gap-2 mb-2">
-              <Input
-                value={newTag}
-                onChange={(e) => setNewTag(e.target.value)}
-                placeholder="Add a tag"
-                onKeyPress={(e) => e.key === 'Enter' && addTag()}
-                data-testid="input-new-tag"
-              />
-              <Button onClick={addTag} size="sm" data-testid="button-add-tag">
-                <Plus className="h-4 w-4" />
-              </Button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {metadata.tags.map((tag, index) => (
-                <Badge key={index} variant="secondary" className="flex items-center gap-1" data-testid={`tag-${tag}`}>
-                  {tag}
-                  <button onClick={() => removeTag(tag)} className="ml-1 hover:text-red-500">
-                    <X className="h-3 w-3" />
-                  </button>
-                </Badge>
-              ))}
+            <div className="space-y-3">
+              {/* Predefined tags selection */}
+              <div>
+                <Label className="text-sm text-gray-600">Select from predefined tags:</Label>
+                <Select 
+                  value="" 
+                  onValueChange={(value) => {
+                    if (value && !metadata.tags.includes(value)) {
+                      setMetadata(prev => ({
+                        ...prev,
+                        tags: [...prev.tags, value]
+                      }));
+                    }
+                  }}
+                >
+                  <SelectTrigger data-testid="select-predefined-tag">
+                    <SelectValue placeholder="Choose a predefined tag" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(tagSettings?.values || [])
+                      .filter((tag: string) => !metadata.tags.includes(tag))
+                      .map((tag: string) => (
+                        <SelectItem key={tag} value={tag}>
+                          {tag}
+                        </SelectItem>
+                      ))}
+                    {(tagSettings?.values || []).filter((tag: string) => !metadata.tags.includes(tag)).length === 0 && (
+                      <SelectItem value="" disabled>
+                        {(tagSettings?.values || []).length === 0 
+                          ? "No tags defined - Configure in Settings"
+                          : "All predefined tags already selected"
+                        }
+                      </SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              {/* Custom tag input */}
+              <div>
+                <Label className="text-sm text-gray-600">Or add a custom tag:</Label>
+                <div className="flex gap-2">
+                  <Input
+                    value={newTag}
+                    onChange={(e) => setNewTag(e.target.value)}
+                    placeholder="Add a custom tag"
+                    onKeyPress={(e) => e.key === 'Enter' && addTag()}
+                    data-testid="input-new-tag"
+                  />
+                  <Button onClick={addTag} size="sm" data-testid="button-add-tag">
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+              
+              {/* Selected tags display */}
+              <div>
+                <Label className="text-sm text-gray-600">Selected tags:</Label>
+                <div className="flex flex-wrap gap-2 mt-2 min-h-[40px] p-2 border rounded-md bg-gray-50">
+                  {metadata.tags.map((tag, index) => (
+                    <Badge key={index} variant="secondary" className="flex items-center gap-1" data-testid={`tag-${tag}`}>
+                      {tag}
+                      <button onClick={() => removeTag(tag)} className="ml-1 hover:text-red-500">
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  ))}
+                  {metadata.tags.length === 0 && (
+                    <div className="text-sm text-gray-500">No tags selected</div>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         </div>

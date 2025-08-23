@@ -446,6 +446,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Settings routes
+  app.get("/api/settings", async (req, res) => {
+    try {
+      const allSettings = await storage.getSettings();
+      res.json(allSettings);
+    } catch (error) {
+      console.error("Error fetching settings:", error);
+      res.status(500).json({ error: "Failed to fetch settings" });
+    }
+  });
+
+  app.get("/api/settings/:category", async (req, res) => {
+    try {
+      const setting = await storage.getSettingsByCategory(req.params.category);
+      if (!setting) {
+        return res.json({ category: req.params.category, values: [] });
+      }
+      res.json(setting);
+    } catch (error) {
+      console.error("Error fetching setting:", error);
+      res.status(500).json({ error: "Failed to fetch setting" });
+    }
+  });
+
+  app.put("/api/settings/:category", async (req, res) => {
+    try {
+      const { values } = req.body;
+      if (!Array.isArray(values)) {
+        return res.status(400).json({ error: "Values must be an array" });
+      }
+      
+      const setting = await storage.updateSettings(req.params.category, values);
+      res.json(setting);
+    } catch (error) {
+      console.error("Error updating setting:", error);
+      res.status(500).json({ error: "Failed to update setting" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
