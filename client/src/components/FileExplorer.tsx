@@ -150,9 +150,8 @@ export default function FileExplorer({
           {/* Breadcrumb Navigation */}
           <nav className="flex items-center text-sm text-gray-600" data-testid="breadcrumb">
             <Home className="h-4 w-4 mr-2" />
-            <span className="after:content-['/'] after:mx-2 after:text-gray-400">Documents</span>
             <span className="after:content-['/'] after:mx-2 after:text-gray-400">Uploads</span>
-            <span className="text-gray-900 font-medium">Current Folder</span>
+            <span className="text-gray-900 font-medium">Documents</span>
           </nav>
           
           {/* Action Buttons */}
