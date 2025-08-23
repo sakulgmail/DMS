@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,16 +22,41 @@ export default function LocalFileUploader({ isOpen, onClose, onUploadComplete }:
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [showNewFolderInput, setShowNewFolderInput] = useState(false);
+  const [availableFolders, setAvailableFolders] = useState<string[]>([]);
+  const [isLoadingFolders, setIsLoadingFolders] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
-  const availableFolders = [
-    "documents",
-    "invoices", 
-    "contracts",
-    "reports",
-    "archive"
-  ];
+  // Load available folders from backend
+  const loadFolders = async () => {
+    setIsLoadingFolders(true);
+    try {
+      const response = await fetch('/api/documents/folders');
+      if (response.ok) {
+        const data = await response.json();
+        setAvailableFolders(data.folders || []);
+        // Set default folder if none selected and folders exist
+        if (!uploadFolder && data.folders.length > 0) {
+          setUploadFolder(data.folders[0]);
+        }
+      }
+    } catch (error) {
+      console.error('Error loading folders:', error);
+      toast({
+        title: "Error",
+        description: "Failed to load available folders",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoadingFolders(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen) {
+      loadFolders();
+    }
+  }, [isOpen]);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -57,14 +82,47 @@ export default function LocalFileUploader({ isOpen, onClose, onUploadComplete }:
     }
   };
 
-  const createNewFolder = () => {
-    if (newFolderName.trim()) {
-      setUploadFolder(newFolderName.trim());
-      setNewFolderName("");
-      setShowNewFolderInput(false);
+  const createNewFolder = async () => {
+    if (!newFolderName.trim()) {
       toast({
-        title: "Folder selected",
-        description: `Files will be uploaded to: ${newFolderName.trim()}`,
+        title: "Error",
+        description: "Please enter a folder name",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      const response = await fetch('/api/documents/folders', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ folderName: newFolderName.trim() }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        // Reload folders to include the new one
+        await loadFolders();
+        // Set the new folder as selected
+        setUploadFolder(data.folderName);
+        setNewFolderName("");
+        setShowNewFolderInput(false);
+        toast({
+          title: "Folder created",
+          description: data.message,
+        });
+      } else {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to create folder');
+      }
+    } catch (error) {
+      console.error('Error creating folder:', error);
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to create folder",
+        variant: "destructive",
       });
     }
   };
@@ -202,9 +260,9 @@ export default function LocalFileUploader({ isOpen, onClose, onUploadComplete }:
           <div className="space-y-3">
             <Label>Upload Destination Folder</Label>
             <div className="space-y-2">
-              <Select value={uploadFolder} onValueChange={setUploadFolder} disabled={isUploading}>
+              <Select value={uploadFolder} onValueChange={setUploadFolder} disabled={isUploading || isLoadingFolders}>
                 <SelectTrigger data-testid="select-upload-folder">
-                  <SelectValue placeholder="Select folder" />
+                  <SelectValue placeholder={isLoadingFolders ? "Loading folders..." : "Select folder"} />
                 </SelectTrigger>
                 <SelectContent>
                   {availableFolders.map(folder => (
@@ -215,6 +273,11 @@ export default function LocalFileUploader({ isOpen, onClose, onUploadComplete }:
                       </div>
                     </SelectItem>
                   ))}
+                  {!isLoadingFolders && availableFolders.length === 0 && (
+                    <SelectItem value="no-folders" disabled>
+                      No folders found - Create one below
+                    </SelectItem>
+                  )}
                 </SelectContent>
               </Select>
               

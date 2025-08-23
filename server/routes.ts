@@ -255,6 +255,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ folders: [] });
     }
   });
+
+  // Create new folder
+  app.post("/api/documents/folders", async (req, res) => {
+    try {
+      const { folderName } = req.body;
+      
+      if (!folderName || !folderName.trim()) {
+        return res.status(400).json({ error: "Folder name is required" });
+      }
+
+      const sanitizedFolderName = folderName.trim().replace(/[<>:"/\\|?*]/g, '');
+      if (!sanitizedFolderName) {
+        return res.status(400).json({ error: "Invalid folder name" });
+      }
+
+      const folderPath = path.join(uploadsDir, sanitizedFolderName);
+      
+      try {
+        await mkdirAsync(folderPath, { recursive: true });
+        res.json({ 
+          success: true, 
+          folderName: sanitizedFolderName,
+          message: `Folder '${sanitizedFolderName}' created successfully` 
+        });
+      } catch (error) {
+        if ((error as any).code === 'EEXIST') {
+          return res.status(409).json({ error: "Folder already exists" });
+        }
+        throw error;
+      }
+    } catch (error) {
+      console.error("Error creating folder:", error);
+      res.status(500).json({ error: "Failed to create folder" });
+    }
+  });
   
   // Serve public objects (uploaded files)
   app.get("/objects/:objectPath(*)", async (req, res) => {
